@@ -1,22 +1,25 @@
 {
-  "name": "vr-babylon-shooter",
+  "name": "vr-blaster-arena",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "dev:link": "vite --host 127.0.0.1",
     "dev:quest": "vite --mode quest --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "quest:url": "powershell -ExecutionPolicy Bypass -File ./scripts/quest-url.ps1"
+    "quest:url": "powershell -ExecutionPolicy Bypass -File ./scripts/quest-url.ps1",
+    "assets": "node scripts/build-assets.mjs"
   },
   "dependencies": {
-    "@babylonjs/core": "^8.7.0",
-    "lucide": "^0.468.0",
+    "@babylonjs/core": "^8.56.2",
+    "@babylonjs/gui": "^8.56.2",
+    "@babylonjs/loaders": "^8.56.2",
     "vite": "^6.0.0"
   },
   "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
     "@vitejs/plugin-basic-ssl": "^2.3.0"
-  }
+  },
+  "description": "WebXR wave-survival shooter built with Babylon.js"
 }
