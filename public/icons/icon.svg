@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="VR Blaster Arena">
-  <rect width="512" height="512" rx="96" fill="#11110f"/>
-  <circle cx="256" cy="256" r="178" fill="#1d2424" stroke="#30d6b7" stroke-width="18"/>
-  <path d="M128 312h156c38 0 70-31 70-70v-24h-92v38h-134v56Z" fill="#ffd166"/>
-  <path d="M276 180h140v54H276z" fill="#f8f4e8"/>
-  <path d="M170 312h72l-26 94h-78l32-94Z" fill="#b77b35"/>
-  <path d="M392 200h46v14h-46z" fill="#ff5d73"/>
-  <circle cx="372" cy="192" r="20" fill="#30d6b7"/>
-</svg>
