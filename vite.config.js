@@ -12,6 +12,18 @@ export default defineConfig(({ mode }) => {
       strictPort: false,
       https: questBrowserMode,
     },
+    build: {
+      // Babylon is large; keep it in its own chunks so game-code updates don't re-download the engine.
+      chunkSizeWarningLimit: 3000,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes("@babylonjs/gui")) return "babylon-gui";
+            if (id.includes("@babylonjs/loaders")) return "babylon-loaders";
+          },
+        },
+      },
+    },
     preview: {
       host: "127.0.0.1",
       port: 4173,
