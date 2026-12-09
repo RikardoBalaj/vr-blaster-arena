@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#11110f" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <title>VR Blaster Arena</title>
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="renderCanvas" aria-label="VR shooting game"></canvas>
+
+      <section class="hud" aria-label="Game status">
+        <div class="stat">
+          <span>Score</span>
+          <strong id="score">0</strong>
+        </div>
+        <div class="stat">
+          <span>Wave</span>
+          <strong id="wave">1</strong>
+        </div>
+        <div class="stat">
+          <span>Health</span>
+          <strong id="health">100</strong>
+        </div>
+        <div class="stat energy-stat">
+          <span>Energy</span>
+          <div class="meter" aria-hidden="true">
+            <div id="energyBar"></div>
+          </div>
+        </div>
+        <div class="controls">
+          <button id="restartBtn" class="icon-button" aria-label="Restart match" title="Restart match">
+            <i data-lucide="rotate-ccw"></i>
+          </button>
+          <button id="fullscreenBtn" class="icon-button" aria-label="Toggle fullscreen" title="Toggle fullscreen">
+            <i data-lucide="maximize"></i>
+          </button>
+          <button id="muteBtn" class="icon-button" aria-label="Toggle sound" title="Toggle sound">
+            <i data-lucide="volume-2"></i>
+          </button>
+        </div>
+      </section>
+
+      <div class="reticle" aria-hidden="true"></div>
+
+      <section id="resultPanel" class="result-panel is-hidden" aria-live="polite">
+        <div>
+          <span id="resultLabel">Mission Complete</span>
+          <strong id="resultScore">0</strong>
+        </div>
+        <button id="playAgainBtn">Restart</button>
+      </section>
+
+      <section id="xrPanel" class="xr-panel" aria-live="polite">
+        <button id="enterVrBtn" disabled>VR</button>
+        <span id="xrStatus">Checking VR</span>
+      </section>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
