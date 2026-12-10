@@ -1,4 +1,4 @@
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { WebXRState } from "@babylonjs/core/XR/webXRTypes";
 import { WebXRFeatureName } from "@babylonjs/core/XR/webXRFeaturesManager";
 import { WebXRControllerComponent } from "@babylonjs/core/XR/motionController/webXRControllerComponent";
@@ -24,6 +24,7 @@ export class XRRig {
     this.controllers = new Map(); // handedness -> { controller, blaster, gamepad }
     this.blasters = [];
     this.turnArmed = true;
+    this.turnQuat = new Quaternion();
     this.lastPos = new Vector3();
     this.moving = 0;
     this.seatedApplied = 0;
@@ -204,6 +205,16 @@ export class XRRig {
     this.seatedApplied = want;
   }
 
+  /**
+   * Yaw the player around their own head. Writing the XR camera's rotation directly makes Babylon
+   * offset the reference space by exactly this angle; cameraRotation would add inertia and overshoot.
+   */
+  turn(angle) {
+    const cam = this.camera;
+    Quaternion.RotationAxisToRef(Vector3.Up(), angle, this.turnQuat);
+    this.turnQuat.multiplyToRef(cam.rotationQuaternion, cam.rotationQuaternion);
+  }
+
   touchPoints() {
     const points = [];
     for (const { controller } of this.controllers.values()) {
@@ -223,9 +234,9 @@ export class XRRig {
       if (entry.hand !== "right" || this.mode !== "play") continue;
       const x = entry.turnAxis || 0;
       if (settings.turn === "smooth") {
-        if (Math.abs(x) > 0.2) cam.cameraRotation.y += x * SMOOTH_TURN_SPEED * dt;
+        if (Math.abs(x) > 0.2) this.turn(x * SMOOTH_TURN_SPEED * dt);
       } else if (this.turnArmed && Math.abs(x) > 0.7) {
-        cam.cameraRotation.y += Math.sign(x) * (settings.turn === "snap45" ? Math.PI / 4 : Math.PI / 6);
+        this.turn(Math.sign(x) * (settings.turn === "snap45" ? Math.PI / 4 : Math.PI / 6));
         this.turnArmed = false;
         this.ctx.audio.play("uiToggle", { volume: 0.25 });
       } else if (Math.abs(x) < 0.3) {

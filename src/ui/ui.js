@@ -421,6 +421,14 @@ export class UI {
     for (const control of this.desktopHudControls) control.isVisible = visible;
   }
 
+  /**
+   * The fullscreen desktop layer must be fully off in VR: even with its controls hidden it still
+   * claims pointer events, which stops the controller lasers from pressing menu buttons.
+   */
+  setDesktopLayer(enabled) {
+    this.desktopAdt.rootContainer.isVisible = enabled;
+  }
+
   setCrosshair(visible) {
     this.crosshair.isVisible = visible;
   }
