@@ -1,10 +1,13 @@
 import { defineConfig } from "vite";
 import basicSsl from "@vitejs/plugin-basic-ssl";
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const questBrowserMode = mode === "quest";
 
   return {
+    // Relative paths in the build, so the same dist/ works at a domain root (Vercel) or a
+    // subfolder (GitHub Pages: /vr-blaster-arena/).
+    base: command === "build" ? "./" : "/",
     plugins: questBrowserMode ? [basicSsl()] : [],
     server: {
       host: questBrowserMode ? "0.0.0.0" : "127.0.0.1",

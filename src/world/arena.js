@@ -155,13 +155,13 @@ function setupSkyAndLight(scene) {
   scene.ambientColor = new Color3(0.25, 0.27, 0.35);
 
   // Sky: Poly Haven's tonemapped panorama on a dome, and the HDR version for reflections.
-  const dome = new PhotoDome("sky", "/assets/hdri/kloppenheim_02_puresky_4k.jpg", { resolution: 48, size: 1500 }, scene);
+  const dome = new PhotoDome("sky", `${import.meta.env.BASE_URL}assets/hdri/kloppenheim_02_puresky_4k.jpg`, { resolution: 48, size: 1500 }, scene);
   dome.mesh.isPickable = false;
   dome.mesh.applyFog = false;
   dome.material.fogEnabled = false;
   dome.imageMode = PhotoDome.MODE_MONOSCOPIC;
 
-  const env = new HDRCubeTexture("/assets/hdri/kloppenheim_02_puresky_1k.hdr", scene, 128, false, true, false, true);
+  const env = new HDRCubeTexture(`${import.meta.env.BASE_URL}assets/hdri/kloppenheim_02_puresky_1k.hdr`, scene, 128, false, true, false, true);
   scene.environmentTexture = env;
   scene.environmentIntensity = 0.9;
 

@@ -3,7 +3,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import "@babylonjs/loaders/glTF/2.0";
 
-const BASE = "/assets/models/";
+const BASE = `${import.meta.env.BASE_URL}assets/models/`;
 
 /** Every model the game uses, keyed by a short name. Paths are relative to /assets/models. */
 export const MODEL_FILES = {

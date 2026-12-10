@@ -1,8 +1,8 @@
 // Small Web Audio layer: decoded SFX buffers, 3D-positioned one-shots, and crossfading music.
 // Kept independent of Babylon's audio engine so it behaves the same on desktop and in the Quest browser.
 
-const SFX_BASE = "/assets/audio/";
-const MUSIC_BASE = "/assets/music/";
+const SFX_BASE = `${import.meta.env.BASE_URL}assets/audio/`;
+const MUSIC_BASE = `${import.meta.env.BASE_URL}assets/music/`;
 
 /** Logical sound name -> list of files (a random one plays each time, so repeats don't sound robotic). */
 const SFX = {

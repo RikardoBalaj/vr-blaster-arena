@@ -4,6 +4,8 @@ A WebXR wave-survival shooter for Meta Quest that also runs in any desktop brows
 
 Built with Babylon.js 8 and plain JavaScript. No game engine editor, no paid assets.
 
+**Play it:** https://rikardobalaj.github.io/vr-blaster-arena/ (open the same link in the Meta Quest browser for VR)
+
 | Menu (in-world, laser-pointer clickable) | Combat | Titan fight |
 | --- | --- | --- |
 | ![Main menu](docs/menu.jpg) | ![Combat](docs/shoot.jpg) | ![Titan](docs/boss.jpg) |
@@ -103,7 +105,7 @@ Start Quest Link, run `npm run dev`, open http://127.0.0.1:5173 in Chrome or Edg
 npm run build
 ```
 
-The `dist/` folder is a static site. Any HTTPS static host works.
+The `dist/` folder is a static site with relative paths, so it works at a domain root or in a subfolder. Every push to `master` deploys it to GitHub Pages through `.github/workflows/deploy.yml`.
 
 ## Credits
 

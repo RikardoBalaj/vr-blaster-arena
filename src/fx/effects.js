@@ -7,7 +7,7 @@ import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import { AdvancedDynamicTexture } from "@babylonjs/gui/2D/advancedDynamicTexture";
 import { TextBlock } from "@babylonjs/gui/2D/controls/textBlock";
 
-const PARTICLES = "/assets/particles/";
+const PARTICLES = `${import.meta.env.BASE_URL}assets/particles/`;
 
 /**
  * All short-lived visual effects. Everything is pooled and created up front: on Quest, allocating
