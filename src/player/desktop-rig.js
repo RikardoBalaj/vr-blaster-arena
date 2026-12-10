@@ -65,7 +65,10 @@ export class DesktopRig {
     });
     window.addEventListener("keydown", (event) => {
       if (!this.active) return;
-      if (event.code === "Escape" && this.mode !== "play") this.ctx.game.resume?.();
+      if (event.code !== "Escape") return;
+      // With pointer lock, Esc releases the lock and the lock handler pauses; without it, pause here.
+      if (this.mode === "play" && this.noLock) this.ctx.game.pause();
+      else if (this.mode !== "play") this.ctx.game.resume?.();
     });
   }
 

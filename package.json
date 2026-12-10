@@ -19,7 +19,8 @@
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",
-    "@vitejs/plugin-basic-ssl": "^2.3.0"
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "iwer": "^2.9.2"
   },
   "description": "WebXR wave-survival shooter built with Babylon.js"
 }

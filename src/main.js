@@ -38,6 +38,14 @@ function setProgress(ratio, label) {
 }
 
 async function boot() {
+  // Dev only: `?xremu` installs Meta's WebXR emulator so the VR path can be tested without a headset.
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has("xremu")) {
+    const { XRDevice, metaQuest3 } = await import("iwer");
+    const device = new XRDevice(metaQuest3);
+    device.installRuntime({ forceInstall: true });
+    window.__xrDevice = device;
+  }
+
   const canvas = $("renderCanvas");
   const engine = new Engine(canvas, true, { antialias: true, stencil: true, xrCompatible: true }, true);
   const scene = new Scene(engine);
@@ -48,6 +56,12 @@ async function boot() {
 
   const settings = loadSettings();
   const audio = new AudioSystem();
+  // Dev only: `?silent` turns every sound off, for automated test runs.
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has("silent")) {
+    audio.unlock = () => {};
+    audio.play = () => {};
+    audio.playMusic = () => {};
+  }
   audio.setMusicVolume(settings.music);
   audio.setSfxVolume(settings.sfx);
 
@@ -98,6 +112,7 @@ async function boot() {
       desktop.setActive(false);
       ctx.rig = xr;
       ctx.ui.setDesktopHud(false);
+      ctx.ui.setDesktopLayer(false);
       setFoveation(xr);
       document.getElementById("landing").classList.add("is-gone");
       if (playing) {
@@ -109,6 +124,7 @@ async function boot() {
       }
     } else {
       ctx.rig = desktop;
+      ctx.ui.setDesktopLayer(true);
       desktop.setActive(true);
       ctx.player.attachToCamera(desktop.camera);
       if (playing) ctx.game.pause();
@@ -167,6 +183,7 @@ async function boot() {
 
   // --- Test hook (used for automated checks in the browser; harmless in production) --------
   window.__game = {
+    xr,
     ctx,
     start: () => ctx.game.start(),
     spawn: (kind, x = 0, z = 10) => ctx.enemies.spawn(kind, new Vector3(x, 0, z), ctx.game.wave || 1),
