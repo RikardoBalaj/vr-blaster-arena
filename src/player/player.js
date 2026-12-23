@@ -19,6 +19,7 @@ export class Player {
     this.head = new Vector3(0, PLAYER.eyeHeight, 0);
     this.chest = new Vector3(0, PLAYER.eyeHeight - PLAYER.torsoLength, 0);
     this.forward = new Vector3(0, 0, 1);
+    this.standing = 0;
     this.health = PLAYER.maxHealth;
     this.shield = false;
     this.rapidFire = 0;
@@ -123,6 +124,7 @@ export class Player {
   }
 
   attachToCamera(camera) {
+    this.standing = 0;
     this.overlay.parent = camera;
     this.overlay.position.set(0, 0, 0.12);
     this.overlay.rotation.set(0, 0, 0);
@@ -133,6 +135,7 @@ export class Player {
   }
 
   reset() {
+    this.standing = 0;
     this.health = this.maxHealth;
     this.shield = false;
     this.rapidFire = 0;
@@ -144,6 +147,7 @@ export class Player {
   /** Called every frame by the active rig with the real head pose. */
   setPose(head, forward) {
     this.head.copyFrom(head);
+    this.standing = Math.max(this.standing, head.y); // full height this run, so ducking early still counts
     this.forward.copyFrom(forward);
     this.chest.set(head.x, head.y - PLAYER.torsoLength, head.z);
   }

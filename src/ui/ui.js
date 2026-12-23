@@ -299,6 +299,11 @@ export class UI {
 
   gameOverPage({ score, wave, kills, accuracy, place, rank }) {
     const headline = place === 0 ? "NEW BEST SCORE!" : place > 0 ? `NUMBER ${place + 1} ON YOUR BOARD` : `BEST  ${this.ctx.game.best.toLocaleString()}`;
+    // The panel opens right where the player was shooting; don't let the next trigger pull skip the score.
+    const opened = performance.now();
+    const guarded = (event) => () => {
+      if (performance.now() - opened > 700) this.emit(event);
+    };
     return [
       text("OUTPOST LOST", 76, RED, "900"),
       text(headline, 38, ORANGE, "800"),
@@ -306,8 +311,8 @@ export class UI {
       text(`RANK ${rank}`, 66, VIOLET, "900"),
       text(`WAVE ${wave}   •   ${kills} KILLS   •   ${Math.round(accuracy * 100)}% ACCURACY`, 36, "#c8d6ff", "600"),
       spacer(20),
-      this.button("PLAY AGAIN", () => this.emit("start"), { primary: true }),
-      this.button("MAIN MENU", () => this.emit("menu")),
+      this.button("PLAY AGAIN", guarded("start"), { primary: true }),
+      this.button("MAIN MENU", guarded("menu")),
     ];
   }
 

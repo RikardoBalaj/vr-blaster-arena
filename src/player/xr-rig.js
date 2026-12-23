@@ -263,6 +263,7 @@ export class XRRig {
     const want = this.ctx.settings.seated ? PLAYER.seatedOffset : 0;
     this.camera.position.y += want - this.seatedApplied;
     this.seatedApplied = want;
+    this.ctx.player.standing = 0;
   }
 
   /**

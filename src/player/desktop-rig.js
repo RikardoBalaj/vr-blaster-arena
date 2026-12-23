@@ -70,8 +70,9 @@ export class DesktopRig {
       if (event.button === 0) this.blaster.setTrigger(false);
       if (event.button === 2) this.focusButton = false;
     });
-    document.addEventListener("pointerlockerror", () => (this.noLock = true));
+    document.addEventListener("pointerlockerror", () => this.lockRefused());
     document.addEventListener("pointerlockchange", () => {
+      if (document.pointerLockElement === this.canvas) this.everLocked = true;
       if (!this.active) return;
       if (document.pointerLockElement !== this.canvas && this.mode === "play") {
         this.blaster.setTrigger(false);
@@ -94,7 +95,7 @@ export class DesktopRig {
       }
       if (event.code !== "Escape") return;
       // With pointer lock, Esc releases the lock and the lock handler pauses; without it, pause here.
-      if (this.mode === "play" && this.noLock) this.ctx.game.pause();
+      if (this.mode === "play" && document.pointerLockElement !== this.canvas) this.ctx.game.pause();
       else if (this.mode !== "play") this.ctx.game.resume?.();
     });
   }
@@ -125,10 +126,18 @@ export class DesktopRig {
     if (this.noLock || !this.canvas.requestPointerLock) return;
     try {
       const result = this.canvas.requestPointerLock();
-      result?.catch?.(() => (this.noLock = true));
+      result?.catch?.(() => this.lockRefused());
     } catch {
-      this.noLock = true;
+      this.lockRefused();
     }
+  }
+
+  /**
+   * Chrome refuses a new lock for about a second after Esc. If it has worked before, that's all this is,
+   * and the next click on the game locks again; only a page that never allowed it gets the fallback.
+   */
+  lockRefused() {
+    if (!this.everLocked) this.noLock = true;
   }
 
   /** Point the camera at the menu panel. */

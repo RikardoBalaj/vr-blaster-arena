@@ -85,7 +85,7 @@ src/
   fx/                particles, instanced sprites and beams
   ui/                world-space menus, wrist HUD, desktop HUD
   audio/audio.js     spatial sound and music
-test/                rules and wave tests
+test/                rules, waves and sound table
 ```
 
 ## Running it

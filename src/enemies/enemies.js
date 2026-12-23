@@ -484,7 +484,7 @@ export class Enemy {
     if (this.bossPhase >= 2 && turn % 2 === 0) {
       this.setMode("charge");
       // The beam sits just under standing eye level, so any real duck clears it.
-      this.sweepY = head.y - 0.06;
+      this.sweepY = this.ctx.player.standing - 0.06;
       this.sweepDir = Math.random() < 0.5 ? -1 : 1;
       this.sweepHit = false;
       this.act("Idle", 4);
