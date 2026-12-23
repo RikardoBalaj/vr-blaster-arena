@@ -9,6 +9,8 @@ import { ARENA, PLAYER } from "../config.js";
 import { Blaster } from "../weapons/blaster.js";
 
 const SMOOTH_TURN_SPEED = 2.4; // rad/s
+const PARRY_SPEED = 1.7; // m/s: a deliberate swat, not ordinary aiming
+const PARRY_RADIUS = 0.24;
 
 /**
  * Everything that only exists in the headset: session entry, two blasters on the controllers,
@@ -31,7 +33,7 @@ export class XRRig {
     this.onStateChange = null;
   }
 
-  async init(floorMeshes) {
+  async init() {
     const { scene } = this.ctx;
     if (!navigator.xr || !window.isSecureContext) return false;
     try {
@@ -42,7 +44,6 @@ export class XRRig {
     if (!this.supported) return false;
 
     const xr = await scene.createDefaultXRExperienceAsync({
-      floorMeshes,
       disableDefaultUI: true, // we show our own Enter VR button
       disableTeleportation: true,
       inputOptions: {
@@ -103,6 +104,11 @@ export class XRRig {
     this.seatedApplied = 0;
     this.applySeated();
     this.onStateChange?.(true);
+    // The Quest menu, a notification or taking the headset off must not cost the player the run.
+    const { session } = this.xr.baseExperience.sessionManager;
+    session.addEventListener("visibilitychange", () => {
+      if (session.visibilityState !== "visible") this.ctx.game.pause();
+    });
   }
 
   onExit() {
@@ -113,15 +119,16 @@ export class XRRig {
     controller.onMotionControllerInitObservable.add((motion) => {
       const hand = motion.handedness === "left" ? "left" : "right";
       const blaster = new Blaster(this.ctx, {
-        modelKey: hand === "left" ? "blaster-a" : "blaster-j",
+        modelKey: hand === "left" ? "pistol-a" : "pistol-c",
         name: `${hand}Blaster`,
         length: 0.26,
       });
       // The pointer ray is where the menu laser points, so aiming the gun matches aiming at UI.
       blaster.root.parent = controller.pointer;
       blaster.root.position.set(0, -0.035, -0.02);
-      blaster.onFire = () => this.pulse(controller, 0.35, 40);
-      const entry = { controller, blaster, hand };
+      blaster.onFire = () => this.pulse(controller, 0.35, 35);
+      blaster.onHit = (killed) => this.pulse(controller, killed ? 0.9 : 0.55, killed ? 70 : 45);
+      const entry = { controller, blaster, hand, squeeze: false, last: new Vector3(), speed: 0 };
       this.controllers.set(controller.uniqueId, entry);
       this.blasters.push(blaster);
       blaster.setVisible(this.mode === "play");
@@ -131,6 +138,11 @@ export class XRRig {
         const held = component.value > 0.55;
         if (held) this.ctx.audio.unlock();
         blaster.setTrigger(held && this.mode === "play");
+      });
+
+      // Either grip: Focus.
+      motion.getComponentOfType(WebXRControllerComponent.SQUEEZE_TYPE)?.onButtonStateChangedObservable.add((component) => {
+        entry.squeeze = component.value > 0.6;
       });
 
       // B / Y: pause menu.
@@ -155,7 +167,7 @@ export class XRRig {
     const entry = this.controllers.get(controller.uniqueId);
     if (!entry) return;
     entry.blaster.setVisible(false);
-    entry.blaster.root.parent = null;
+    entry.blaster.root.dispose();
     this.blasters = this.blasters.filter((b) => b !== entry.blaster);
     this.controllers.delete(controller.uniqueId);
   }
@@ -165,12 +177,56 @@ export class XRRig {
     actuator?.pulse?.(intensity, ms)?.catch?.(() => {});
   }
 
-  rumble(intensity, ms) {
-    for (const { controller } of this.controllers.values()) this.pulse(controller, intensity, ms);
+  /** Rumbles both hands, or just one. */
+  rumble(intensity, ms, hand = null) {
+    for (const entry of this.controllers.values()) {
+      if (!hand || entry.hand === hand) this.pulse(entry.controller, intensity, ms);
+    }
   }
 
-  hitFeedback() {
-    for (const { controller } of this.controllers.values()) this.pulse(controller, 0.15, 25);
+  get focusHeld() {
+    if (this.mode !== "play") return false;
+    for (const entry of this.controllers.values()) if (entry.squeeze) return true;
+    return false;
+  }
+
+  /** A hand swung fast enough bats orbs away. */
+  parryZones() {
+    const zones = [];
+    for (const entry of this.controllers.values()) {
+      if (entry.speed > PARRY_SPEED) zones.push({ position: entry.last, radius: PARRY_RADIUS, hand: entry.hand });
+    }
+    return zones;
+  }
+
+  /** Rays along both barrels, for highlighting what's being aimed at. */
+  aims() {
+    return this.blasters.map(({ muzzle }) => ({
+      origin: muzzle.getAbsolutePosition(),
+      direction: Vector3.TransformNormal(Vector3.Forward(), muzzle.getWorldMatrix()).normalize(),
+    }));
+  }
+
+  trackHands(dt) {
+    const head = this.camera.globalPosition;
+    for (const entry of this.controllers.values()) {
+      const node = entry.controller.grip || entry.controller.pointer;
+      const now = node.getAbsolutePosition();
+      // Measured relative to the head, so stick movement and turning don't count as a swing.
+      const x = now.x - head.x;
+      const y = now.y - head.y;
+      const z = now.z - head.z;
+      if (entry.offset) {
+        const o = entry.offset;
+        const speed = this.turned ? 0 : Math.hypot(x - o.x, y - o.y, z - o.z) / Math.max(dt, 1e-3);
+        entry.speed += (speed - entry.speed) * Math.min(1, dt * 25);
+        o.set(x, y, z);
+      } else {
+        entry.offset = new Vector3(x, y, z);
+      }
+      entry.last.copyFrom(now);
+    }
+    this.turned = false;
   }
 
   enterMenuMode() {
@@ -212,6 +268,7 @@ export class XRRig {
   turn(angle) {
     const cam = this.camera;
     Quaternion.RotationAxisToRef(Vector3.Up(), angle, this.turnQuat);
+    this.turned = true;
     this.turnQuat.multiplyToRef(cam.rotationQuaternion, cam.rotationQuaternion);
   }
 
@@ -259,6 +316,7 @@ export class XRRig {
     const stickMoving = this.movement?.movementEnabled && this.mode === "play" && speed > 0.8;
     this.moving = stickMoving ? Math.min(1, speed / 2.5) : 0;
 
+    this.trackHands(dt);
     this.ctx.player.setPose(head, cam.getDirection(Vector3.Forward()));
     for (const blaster of this.blasters) blaster.update(dt);
   }

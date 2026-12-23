@@ -3,48 +3,14 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { AdvancedDynamicTexture } from "@babylonjs/gui/2D/advancedDynamicTexture";
 import { Rectangle } from "@babylonjs/gui/2D/controls/rectangle";
 import { StackPanel } from "@babylonjs/gui/2D/controls/stackPanel";
-import { TextBlock } from "@babylonjs/gui/2D/controls/textBlock";
 import { Button } from "@babylonjs/gui/2D/controls/button";
 import { Control } from "@babylonjs/gui/2D/controls/control";
 import { Ellipse } from "@babylonjs/gui/2D/controls/ellipse";
-import { AUTHOR, PLAYER } from "../config.js";
+import { AUTHOR, DIFFICULTY } from "../config.js";
+import { UPGRADES } from "../game/upgrades.js";
+import { bar, CYAN, FONT, GREEN, ORANGE, RED, spacer, text, VIOLET } from "./widgets.js";
 
-const FONT = "Orbitron, 'Segoe UI', sans-serif";
-const CYAN = "#5ef2ff";
-const ORANGE = "#ffb347";
-const RED = "#ff4d5e";
-const PANEL_BG = "rgba(8, 14, 26, 0.88)";
-
-function text(value, size, color = "white", weight = "700") {
-  const t = new TextBlock();
-  t.text = value;
-  t.fontFamily = FONT;
-  t.fontSize = size;
-  t.fontWeight = weight;
-  t.color = color;
-  t.resizeToFit = false;
-  t.textWrapping = true;
-  t.height = `${Math.round(size * 1.5)}px`;
-  return t;
-}
-
-function bar(width, height, color) {
-  const frame = new Rectangle();
-  frame.width = `${width}px`;
-  frame.height = `${height}px`;
-  frame.thickness = 3;
-  frame.color = "rgba(255,255,255,0.35)";
-  frame.background = "rgba(0,0,0,0.45)";
-  frame.cornerRadius = 6;
-  const fill = new Rectangle();
-  fill.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  fill.width = 1;
-  fill.thickness = 0;
-  fill.background = color;
-  fill.cornerRadius = 4;
-  frame.addControl(fill);
-  return { frame, fill, set: (ratio) => (fill.width = Math.max(0, Math.min(1, ratio))) };
-}
+const PANEL_BG = "rgba(8, 10, 26, 0.9)";
 
 /**
  * All UI. Menus are panels in the world so they work the same with a VR laser pointer and a mouse.
@@ -57,6 +23,7 @@ export class UI {
     this.handlers = {};
     this.buildMenu();
     this.buildAnnouncer();
+    this.buildTag();
     this.buildBossBar();
     this.buildDesktopHud();
     this.buildWristHud();
@@ -94,10 +61,10 @@ export class UI {
     frame.addControl(this.content);
   }
 
-  button(label, onClick, { width = 620, color = CYAN, primary = false } = {}) {
+  button(label, onClick, { width = 620, height = 92, color = CYAN, primary = false } = {}) {
     const b = Button.CreateSimpleButton(`btn-${label}`, label);
     b.width = `${width}px`;
-    b.height = "92px";
+    b.height = `${height}px`;
     b.color = primary ? "#04121a" : color;
     b.background = primary ? color : "rgba(94, 242, 255, 0.08)";
     b.thickness = 4;
@@ -127,13 +94,6 @@ export class UI {
     for (const control of controls) this.content.addControl(control);
   }
 
-  spacer(px) {
-    const r = new Rectangle();
-    r.height = `${px}px`;
-    r.thickness = 0;
-    return r;
-  }
-
   showMenu(page, data = {}) {
     this.page = page;
     const pages = {
@@ -141,14 +101,21 @@ export class UI {
       settings: () => this.settingsPage(data.back || "main"),
       howto: () => this.howToPage(),
       credits: () => this.creditsPage(),
+      scores: () => this.scoresPage(),
       gameover: () => this.gameOverPage(data),
       pause: () => this.pausePage(),
     };
     this.setPage(pages[page]());
     this.announceTime = 0;
     this.announcer.setEnabled(false);
-    this.placeMenu();
+    // Flipping between pages keeps the panel where it is; opening one puts it in front of the player.
+    if (!this.menuMesh.isEnabled()) this.placeMenu();
     this.menuMesh.setEnabled(true);
+  }
+
+  /** Re-centres an open menu, e.g. after switching between desktop and headset. */
+  recenterMenu() {
+    if (this.menuMesh.isEnabled()) this.placeMenu();
   }
 
   hideMenu() {
@@ -168,50 +135,101 @@ export class UI {
     this.menuMesh.rotation.set(0, Math.atan2(flat.x, flat.z), 0);
   }
 
+  /** Two or more buttons side by side. */
+  row(...buttons) {
+    const panel = new StackPanel();
+    panel.isVertical = false;
+    panel.height = "92px";
+    for (const b of buttons) {
+      b.paddingLeft = "8px";
+      b.paddingRight = "8px";
+      panel.addControl(b);
+    }
+    return panel;
+  }
+
+  difficultyButton(width) {
+    const { settings } = this.ctx;
+    const keys = Object.keys(DIFFICULTY);
+    return this.button(`DIFFICULTY:  ${DIFFICULTY[settings.difficulty].label}`, () => {
+      settings.difficulty = keys[(keys.indexOf(settings.difficulty) + 1) % keys.length];
+      this.ctx.saveSettings();
+      this.ctx.audio.play("uiToggle", { volume: 0.5 });
+      this.showMenu("main");
+    }, { width, color: ORANGE });
+  }
+
   mainPage() {
-    const best = this.ctx.game.best;
+    const { best } = this.ctx.game;
     const title = text("VR BLASTER ARENA", 92, CYAN, "900");
     title.height = "130px";
-    const tag = text("Hold the outpost. Survive the waves. Dodge everything.", 34, "#c8d6ff", "500");
-    const bestText = text(best ? `BEST SCORE  ${best.toLocaleString()}` : "NO SCORE YET — BE THE FIRST", 36, ORANGE);
     const vr = this.ctx.rig.kind === "xr";
     return [
       title,
-      tag,
-      this.spacer(18),
-      bestText,
-      this.spacer(24),
-      this.button("START MISSION", () => this.emit("start"), { primary: true }),
-      this.button("HOW TO PLAY", () => this.showMenu("howto")),
-      this.button("SETTINGS", () => this.showMenu("settings", { back: "main" })),
-      this.button("CREDITS", () => this.showMenu("credits")),
-      ...(vr ? [this.button("EXIT VR", () => this.emit("exitVR"), { color: "#9aa7c7" })] : []),
+      text("Hold the outpost. Duck, dodge and parry. Build the perfect blaster.", 31, "#c8d6ff", "500"),
+      spacer(14),
+      text(best ? `BEST SCORE  ${best.toLocaleString()}` : "NO SCORE YET. BE THE FIRST", 34, ORANGE),
+      spacer(20),
+      this.button("START MISSION", () => this.emit("start"), { primary: true, width: 820 }),
+      this.difficultyButton(820),
+      this.row(
+        this.button("HOW TO PLAY", () => this.showMenu("howto"), { width: 410 }),
+        this.button("HIGH SCORES", () => this.showMenu("scores"), { width: 410 })
+      ),
+      this.row(
+        this.button("SETTINGS", () => this.showMenu("settings", { back: "main" }), { width: 410 }),
+        this.button("CREDITS", () => this.showMenu("credits"), { width: 410 })
+      ),
+      ...(vr ? [this.button("EXIT VR", () => this.emit("exitVR"), { color: "#9aa7c7", width: 410 })] : []),
+    ];
+  }
+
+  scoresPage() {
+    const { scores } = this.ctx.game;
+    const lines = scores.length
+      ? scores.map((s, i) => {
+          const where = s.wave ? `WAVE ${s.wave}   ${DIFFICULTY[s.difficulty]?.label || ""}` : "";
+          return text(`${i + 1}.   ${s.score.toLocaleString()}   ${where}`, 42, i ? "#e6ecff" : ORANGE, "700");
+        })
+      : [text("No runs yet. Go make some.", 38, "#e6ecff", "500")];
+    return [
+      text("HIGH SCORES", 64, CYAN, "900"),
+      spacer(16),
+      ...lines,
+      spacer(24),
+      this.button("BACK", () => this.showMenu("main")),
     ];
   }
 
   howToPage() {
     const vr = this.ctx.rig.kind === "xr";
-    const lines = vr
+    const controls = vr
       ? [
-          "TRIGGERS — fire both blasters (hold for auto)",
-          "LEFT STICK — move   •   RIGHT STICK — turn",
-          "B / Y — pause",
-          "Blasters overheat if you spam: let them cool.",
-          "Orbs are slow: lean, duck or shoot them down.",
-          "Grab or shoot power-ups. Hit the glowing core on the Titan.",
+          ["TRIGGERS", "fire. Each gun has its own heat"],
+          ["GRIP", "Focus: slow motion while you hold it"],
+          ["SWAT AN ORB", "parry it back at the robots"],
+          ["LEFT STICK / RIGHT STICK", "move / turn"],
+          ["B OR Y", "pause"],
         ]
       : [
-          "MOUSE — aim   •   HOLD LEFT CLICK — fire",
-          "WASD — move   •   ESC — pause",
-          "The blaster overheats if you spam: let it cool.",
-          "Orbs are slow: strafe or shoot them down.",
-          "Walk into or shoot power-ups. Hit the glowing core on the Titan.",
+          ["MOUSE", "aim, hold left button to fire"],
+          ["SHIFT OR RIGHT BUTTON", "Focus: slow motion"],
+          ["F", "parry orbs back at the robots"],
+          ["WASD  /  C OR SPACE", "move  /  duck"],
+          ["ESC", "pause"],
         ];
+    const tips = [
+      "Kills, close dodges and parries fill your Focus meter.",
+      "When a laser locks onto you, move. When the Titan sweeps, duck.",
+      "After each wave, shoot a card to upgrade your blasters.",
+    ];
     return [
       text("HOW TO PLAY", 64, CYAN, "900"),
-      this.spacer(12),
-      ...lines.map((line) => text(line, 32, "#e6ecff", "500")),
-      this.spacer(20),
+      spacer(10),
+      ...controls.map(([key, what]) => text(`${key}:  ${what}`, 32, "#e6ecff", "600")),
+      spacer(14),
+      ...tips.map((line) => text(line, 29, ORANGE, "500")),
+      spacer(18),
       this.button("BACK", () => this.showMenu("main")),
     ];
   }
@@ -224,12 +242,12 @@ export class UI {
       this.ctx.saveSettings();
       this.ctx.audio.play("uiToggle", { volume: 0.5 });
       this.showMenu("settings", { back });
-    }, { width: 900 });
+    }, { width: 900, height: 84 });
     const pct = (v) => `${Math.round(v * 100)}%`;
     const step = (v) => (v >= 1 ? 0 : Math.round((v + 0.25) * 100) / 100);
     return [
       text("SETTINGS", 64, CYAN, "900"),
-      this.spacer(8),
+      spacer(8),
       row("TURNING", turnLabel[s.turn], () => {
         s.turn = s.turn === "snap30" ? "snap45" : s.turn === "snap45" ? "smooth" : "snap30";
       }),
@@ -241,6 +259,7 @@ export class UI {
         s.seated = !s.seated;
         this.ctx.rig.applySeated?.();
       }),
+      row("AIM ASSIST", s.aimAssist ? "ON" : "OFF", () => (s.aimAssist = !s.aimAssist)),
       row("MUSIC", pct(s.music), () => {
         s.music = step(s.music);
         this.ctx.audio.setMusicVolume(s.music);
@@ -249,38 +268,43 @@ export class UI {
         s.sfx = step(s.sfx);
         this.ctx.audio.setSfxVolume(s.sfx);
       }),
-      this.spacer(10),
+      spacer(10),
       this.button("BACK", () => this.showMenu(back)),
     ];
   }
 
   creditsPage() {
     const lines = [
-      `Design & code — ${AUTHOR}`,
-      "Models: Kenney (Blaster, Space, Space Station kits) — CC0",
-      "Enemies & pickups: Quaternius (Ultimate Space Kit) — CC0",
-      "Sky: Poly Haven, Greg Zaal & Jarod Guest — CC0",
-      "Music: yd, ansimuz (OpenGameArt) — CC0",
-      "Sound & particles: Kenney — CC0   •   Font: Orbitron (OFL)",
-      "Engine: Babylon.js",
+      `Design & code: ${AUTHOR}`,
+      "Robots, guns, pickups, planets: Quaternius (CC0)",
+      "Outpost, sounds, particles: Kenney (CC0)",
+      "Sky and ground: Poly Haven. Greg Zaal, Jarod Guest, Dimitrios Savva, Dario Barresi (CC0)",
+      "Upgrade icons, recoloured, from game-icons.net: Lorc, Willdabeast, sbed, Skoll (CC BY 3.0), Zeromancer (CC0)",
+      "Music: yd, ansimuz via OpenGameArt (CC0)",
+      "Font: Orbitron (OFL)   •   Engine: Babylon.js",
     ];
     return [
       text("CREDITS", 64, CYAN, "900"),
-      this.spacer(8),
-      ...lines.map((line) => text(line, 31, "#e6ecff", "500")),
-      this.spacer(18),
+      spacer(8),
+      ...lines.map((line) => {
+        const t = text(line, 29, "#e6ecff", "500");
+        if (line.length > 72) t.height = "80px";
+        return t;
+      }),
+      spacer(18),
       this.button("BACK", () => this.showMenu("main")),
     ];
   }
 
-  gameOverPage({ score, wave, accuracy, best, newBest }) {
+  gameOverPage({ score, wave, kills, accuracy, place, rank }) {
+    const headline = place === 0 ? "NEW BEST SCORE!" : place > 0 ? `NUMBER ${place + 1} ON YOUR BOARD` : `BEST  ${this.ctx.game.best.toLocaleString()}`;
     return [
-      text("OUTPOST LOST", 84, RED, "900"),
-      text(newBest ? "NEW BEST SCORE!" : `BEST  ${best.toLocaleString()}`, 40, ORANGE, "800"),
-      this.spacer(10),
-      text(score.toLocaleString(), 120, "white", "900"),
-      text(`WAVE ${wave}   •   ACCURACY ${Math.round(accuracy * 100)}%`, 38, "#c8d6ff", "600"),
-      this.spacer(24),
+      text("OUTPOST LOST", 76, RED, "900"),
+      text(headline, 38, ORANGE, "800"),
+      text(score.toLocaleString(), 116, "white", "900"),
+      text(`RANK ${rank}`, 66, VIOLET, "900"),
+      text(`WAVE ${wave}   •   ${kills} KILLS   •   ${Math.round(accuracy * 100)}% ACCURACY`, 36, "#c8d6ff", "600"),
+      spacer(20),
       this.button("PLAY AGAIN", () => this.emit("start"), { primary: true }),
       this.button("MAIN MENU", () => this.emit("menu")),
     ];
@@ -289,7 +313,7 @@ export class UI {
   pausePage() {
     return [
       text("PAUSED", 84, CYAN, "900"),
-      this.spacer(20),
+      spacer(20),
       this.button("RESUME", () => this.emit("resume"), { primary: true }),
       this.button("RESTART", () => this.emit("start")),
       this.button("SETTINGS", () => this.showMenu("settings", { back: "pause" })),
@@ -334,6 +358,31 @@ export class UI {
     this.announcer.setEnabled(true);
   }
 
+  // --- Short callouts ("DODGE") just below the centre of view ----------------------------------
+  buildTag() {
+    const mesh = MeshBuilder.CreatePlane("tag", { width: 0.9, height: 0.2 }, this.scene);
+    mesh.isPickable = false;
+    mesh.renderingGroupId = 2;
+    mesh.billboardMode = 7;
+    const adt = AdvancedDynamicTexture.CreateForMesh(mesh, 540, 120, false);
+    this.tagText = text("", 76, CYAN, "900");
+    this.tagText.outlineWidth = 8;
+    this.tagText.outlineColor = "#020611";
+    adt.addControl(this.tagText);
+    mesh.setEnabled(false);
+    this.tag = mesh;
+    this.tagTime = 0;
+  }
+
+  flashTag(label, color = CYAN) {
+    const { head, forward } = this.ctx.player;
+    this.tagText.text = label;
+    this.tagText.color = color;
+    this.tagTime = 0.7;
+    this.tag.position.set(head.x + forward.x * 2.6, head.y + forward.y * 2.6 - 0.5, head.z + forward.z * 2.6);
+    this.tag.setEnabled(true);
+  }
+
   // --- Boss health bar (floats above the Titan) ------------------------------------------------
   buildBossBar() {
     const mesh = MeshBuilder.CreatePlane("bossBar", { width: 3, height: 0.42 }, this.scene);
@@ -374,6 +423,12 @@ export class UI {
     this.dStatus.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
     this.dStatus.height = "40px";
     left.addControl(this.dStatus);
+    // Which upgrades this run has collected.
+    this.dBuild = text("", 17, "#a9b6dd", "600");
+    this.dBuild.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+    this.dBuild.textVerticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+    this.dBuild.height = "220px";
+    left.addControl(this.dBuild);
     adt.addControl(left);
 
     const center = new StackPanel();
@@ -396,6 +451,12 @@ export class UI {
     right.left = "-28px";
     right.top = "-28px";
     right.width = "300px";
+    const focusLabel = text("FOCUS  [SHIFT]", 22, "#c8d6ff");
+    focusLabel.height = "30px";
+    focusLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
+    right.addControl(focusLabel);
+    this.dFocus = bar(280, 22, VIOLET);
+    right.addControl(this.dFocus.frame);
     const heatLabel = text("HEAT", 22, "#c8d6ff");
     heatLabel.height = "30px";
     heatLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
@@ -413,6 +474,22 @@ export class UI {
     adt.addControl(cross);
     this.crosshair = cross;
 
+    // Four ticks around the crosshair that flash when a shot lands.
+    this.hitTicks = [45, 135, 225, 315].map((degrees) => {
+      const tick = new Rectangle();
+      const angle = (degrees * Math.PI) / 180;
+      tick.width = "15px";
+      tick.height = "3px";
+      tick.thickness = 0;
+      tick.rotation = angle;
+      tick.left = `${Math.cos(angle) * 20}px`;
+      tick.top = `${Math.sin(angle) * 20}px`;
+      tick.isVisible = false;
+      adt.addControl(tick);
+      return tick;
+    });
+    this.hitTime = 0;
+
     this.desktopHudControls = [left, center, right];
     this.setDesktopHud(false);
   }
@@ -427,6 +504,14 @@ export class UI {
    */
   setDesktopLayer(enabled) {
     this.desktopAdt.rootContainer.isVisible = enabled;
+  }
+
+  hitMarker(killed) {
+    this.hitTime = killed ? 0.22 : 0.1;
+    for (const tick of this.hitTicks) {
+      tick.background = killed ? RED : "white";
+      tick.isVisible = true;
+    }
   }
 
   setCrosshair(visible) {
@@ -454,10 +539,12 @@ export class UI {
     this.wWave.height = "46px";
     stack.addControl(this.wScore);
     stack.addControl(this.wWave);
-    this.wHealth = bar(600, 40, "#4dff9a");
+    this.wHealth = bar(600, 40, GREEN);
     stack.addControl(this.wHealth.frame);
+    this.wFocus = bar(600, 24, VIOLET);
+    stack.addControl(this.wFocus.frame);
     this.wStatus = text("", 34, ORANGE, "800");
-    this.wStatus.height = "60px";
+    this.wStatus.height = "48px";
     stack.addControl(this.wStatus);
     this.wHeat = [bar(290, 22, ORANGE), bar(290, 22, ORANGE)];
     const heatRow = new StackPanel();
@@ -482,7 +569,18 @@ export class UI {
 
   // --- Per-frame -----------------------------------------------------------------------------
   update(dt) {
-    const { game, player, rig, enemies } = this.ctx;
+    const { game, player, rig, enemies, waves, focus } = this.ctx;
+
+    if (this.tagTime > 0) {
+      this.tagTime -= dt;
+      this.tag.position.y += dt * 0.25;
+      this.tagText.alpha = Math.min(1, Math.max(0, this.tagTime * 4));
+      if (this.tagTime <= 0) this.tag.setEnabled(false);
+    }
+    if (this.hitTime > 0) {
+      this.hitTime -= dt;
+      if (this.hitTime <= 0) for (const tick of this.hitTicks) tick.isVisible = false;
+    }
 
     if (this.announceTime > 0) {
       this.announceTime -= dt;
@@ -499,7 +597,7 @@ export class UI {
     if (boss) {
       this.bossHp.set(boss.hp / boss.maxHp);
       this.bossBar.position.copyFrom(boss.root.position);
-      this.bossBar.position.y += boss.cfg.height + 0.8;
+      this.bossBar.position.y += boss.cfg.height + 0.35;
     }
 
     const heats = rig.blasters.map((b) => (b.overheated ? 1 : b.heatRatio));
@@ -511,19 +609,24 @@ export class UI {
       .filter(Boolean)
       .join("  ");
     const comboText = game.combo > 1 ? `x${game.combo} COMBO` : "";
-    const waveText = game.wave ? `WAVE ${game.wave}` : "";
-    const key = [game.score, waveText, Math.round(player.health), status, comboText, heats.map((h) => h.toFixed(2)).join()].join("|");
+    const left = game.state === "playing" ? `   ${waves.remaining} LEFT` : "";
+    const waveText = game.wave ? `WAVE ${game.wave}${left}` : "";
+    const key = [game.score, waveText, Math.round(player.health), status, comboText, focus.meter.toFixed(2), heats.map((h) => h.toFixed(2)).join()].join("|");
     if (key === this.lastHud) return;
     this.lastHud = key;
 
-    const hp = player.health / PLAYER.maxHealth;
-    const hpColor = hp > 0.5 ? "#4dff9a" : hp > 0.25 ? ORANGE : RED;
+    const hp = player.health / player.maxHealth;
+    const hpColor = hp > 0.5 ? GREEN : hp > 0.25 ? ORANGE : RED;
     this.dHealth.set(hp);
     this.dHealth.fill.background = hpColor;
     this.dScore.text = game.score.toLocaleString();
     this.dWave.text = waveText;
     this.dCombo.text = comboText;
     this.dStatus.text = status;
+    this.dFocus.set(focus.meter);
+    this.dBuild.text = Object.entries(game.owned)
+      .map(([id, level]) => `${UPGRADES.find((u) => u.id === id).name}${level > 1 ? ` x${level}` : ""}`)
+      .join("\n");
     this.dHeat.set(heats[0] || 0);
     this.dHeat.fill.background = rig.blasters[0]?.overheated ? RED : ORANGE;
 
@@ -532,6 +635,7 @@ export class UI {
     this.wHealth.set(hp);
     this.wHealth.fill.background = hpColor;
     this.wStatus.text = status;
+    this.wFocus.set(focus.meter);
     // Left heat bar = left gun.
     const ordered = [...rig.blasters].sort((a) => (a.name.startsWith("left") ? -1 : 1));
     ordered.forEach((b, i) => {

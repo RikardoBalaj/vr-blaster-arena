@@ -1,5 +1,4 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { ARENA, PICKUPS } from "../config.js";
 
 const TYPES = {
@@ -16,13 +15,7 @@ export class Pickups {
     for (const [type, def] of Object.entries(TYPES)) {
       for (let i = 0; i < 2; i += 1) {
         const { root } = ctx.models.spawnCharacter(def.model, 0.32, "center");
-        const hitbox = MeshBuilder.CreateSphere(`pickupHit-${type}${i}`, { diameter: 0.6, segments: 6 }, ctx.scene);
-        hitbox.isVisible = false;
-        hitbox.isPickable = false;
-        hitbox.parent = root;
-        hitbox.scaling.setAll(1 / root.scaling.x);
-        const item = { type, def, root, hitbox, active: false, ttl: 0, t: 0, base: Vector3.Zero() };
-        hitbox.metadata = { shootable: true, pickup: item };
+        const item = { type, def, root, active: false, ttl: 0, t: 0, base: Vector3.Zero() };
         root.setEnabled(false);
         this.items.push(item);
       }

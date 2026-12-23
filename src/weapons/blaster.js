@@ -7,8 +7,9 @@ const FORWARD = new Vector3(0, 0, 1);
 const HOT = new Color3(1, 0.18, 0.05);
 
 /**
- * One hand-held blaster: Kenney model, heat/overheat, hold-to-fire, recoil.
- * The game decides what a shot hits (Combat.shoot); the blaster only knows where it points.
+ * One hand-held blaster: heat and overheat, hold-to-fire, recoil. Runs on real time, so in Focus the
+ * guns keep their full fire rate while the world crawls.
+ * Combat decides what a shot hits; the blaster only knows where it points.
  */
 export class Blaster {
   constructor(ctx, { modelKey, name, length = 0.26 }) {
@@ -19,15 +20,16 @@ export class Blaster {
     this.recoilNode.parent = this.root;
 
     const { models } = ctx;
+    // The Quaternius guns point along X; turn the barrel onto +Z, the controller's forward axis.
     const model = models.spawnCharacter(modelKey, 1, "center").root;
     const bounds = models.measure(modelKey);
-    const modelLength = bounds.max.z - bounds.min.z;
-    const scale = length / modelLength;
+    const scale = length / (bounds.max.x - bounds.min.x);
+    const height = (bounds.max.y - bounds.min.y) * scale;
     model.scaling.setAll(scale);
-    // Kenney blasters already point their barrel down +Z, the controller's forward axis.
+    model.rotation.y = Math.PI / 2;
     model.parent = this.recoilNode;
-    // The grip sits behind the middle of the gun; shift so the hand holds the handle.
-    model.position.set(0, 0.03, length * 0.12);
+    // The handle is at the back: push the gun forward and up so the hand closes around it.
+    model.position.set(0, height * 0.28, length * 0.34);
     this.model = model;
 
     this.materials = [];
@@ -43,7 +45,7 @@ export class Blaster {
 
     this.muzzle = new TransformNode(`${name}Muzzle`, ctx.scene);
     this.muzzle.parent = this.recoilNode;
-    this.muzzle.position.set(0, 0.03 + (bounds.max.y - (bounds.min.y + bounds.max.y) / 2) * scale * 0.45, length * 0.62);
+    this.muzzle.position.set(0, height * 0.28 + height * 0.18, length * 0.86);
 
     this.heat = 0;
     this.overheated = false;
@@ -53,6 +55,8 @@ export class Blaster {
     this.recoil = 0;
     this.enabled = true;
     this.onFire = null; // set by the rig: haptics etc.
+    this.onHit = null; // (killed) => feedback for the hand that fired
+    this.aim = null; // desktop: () => ray through the crosshair. VR aims down the barrel.
   }
 
   get heatRatio() {
@@ -67,6 +71,7 @@ export class Blaster {
 
   update(dt) {
     const rapid = this.ctx.player.rapidFire > 0;
+    const { mods } = this.ctx.game;
     this.cooldown -= dt;
     this.heat = Math.max(0, this.heat - BLASTER.coolPerSecond * dt * (this.triggerHeld ? 0.45 : 1));
     if (this.overheated && this.heat <= BLASTER.overheatRecoverAt) this.overheated = false;
@@ -75,7 +80,7 @@ export class Blaster {
     if (this.enabled && wantsShot && this.cooldown <= 0 && !this.overheated && this.ctx.game.canShoot()) {
       this.pendingShot = false;
       this.fire(rapid);
-      this.cooldown = rapid ? BLASTER.rapidFireInterval : BLASTER.fireInterval;
+      this.cooldown = (rapid ? BLASTER.rapidFireInterval : BLASTER.fireInterval) / mods.fireRate;
     }
 
     // Recoil: kick back and up, ease out.
@@ -92,12 +97,14 @@ export class Blaster {
   }
 
   fire(rapid) {
+    this.muzzle.computeWorldMatrix(true);
     const origin = this.muzzle.getAbsolutePosition().clone();
     const direction = Vector3.TransformNormal(FORWARD, this.muzzle.getWorldMatrix()).normalize();
-    this.ctx.combat.playerShot(origin, direction, rapid);
+    const shot = this.ctx.combat.playerShot(this.aim?.() || { origin, direction }, origin, rapid);
+    if (shot.hit) this.onHit?.(shot.killed);
 
     this.recoil = 1;
-    if (!rapid) this.heat += BLASTER.heatPerShot;
+    if (!rapid) this.heat += BLASTER.heatPerShot * this.ctx.game.mods.heat;
     if (this.heat >= BLASTER.overheatAt) {
       this.overheated = true;
       this.ctx.audio.play("overheat", { at: origin, volume: 0.8 });

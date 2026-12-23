@@ -26,6 +26,15 @@ const SFX = {
   uiToggle: ["switch_002"],
   bossAlarm: ["computerNoise_000"],
   step: ["footstep_concrete_000", "footstep_concrete_001", "footstep_concrete_002", "footstep_concrete_003"],
+  gate: ["forceField_000"],
+  windup: ["computerNoise_000"],
+  lock: ["switch_002"],
+  beam: ["laserLarge_000"],
+  dodge: ["glass_001"],
+  parry: ["impactMetal_heavy_001"],
+  focus: ["maximize_006"],
+  cards: ["select_002"],
+  upgrade: ["confirmation_002"],
 };
 
 const MUSIC = ["menu", "combat", "boss"];
@@ -49,7 +58,11 @@ export class AudioSystem {
       if (!Ctor) return;
       this.ctx = new Ctor();
       this.master = this.ctx.createGain();
-      this.master.connect(this.ctx.destination);
+      // Everything runs through one low-pass filter: wide open normally, closed down in slow motion.
+      this.filter = this.ctx.createBiquadFilter();
+      this.filter.type = "lowpass";
+      this.filter.frequency.value = 20000;
+      this.master.connect(this.filter).connect(this.ctx.destination);
       this.sfxBus = this.ctx.createGain();
       this.sfxBus.gain.value = this.sfxVolume;
       this.sfxBus.connect(this.master);
@@ -187,6 +200,13 @@ export class AudioSystem {
   setSfxVolume(value) {
     this.sfxVolume = value;
     if (this.sfxBus) this.sfxBus.gain.value = value;
+  }
+
+  /** Focus: muffles the mix and drags the music down, like the rest of the world. */
+  setSlowMotion(on) {
+    if (!this.ctx) return;
+    this.filter.frequency.setTargetAtTime(on ? 900 : 20000, this.ctx.currentTime, on ? 0.08 : 0.2);
+    for (const { element } of this.music.values()) element.playbackRate = on ? 0.7 : 1;
   }
 
   setMuted(muted) {

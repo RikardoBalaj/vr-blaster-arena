@@ -1,11 +1,11 @@
-import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+import { Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3, Quaternion } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import { AdvancedDynamicTexture } from "@babylonjs/gui/2D/advancedDynamicTexture";
 import { TextBlock } from "@babylonjs/gui/2D/controls/textBlock";
+import { InstanceBatch, quad, tint } from "./sprites.js";
 
 const PARTICLES = `${import.meta.env.BASE_URL}assets/particles/`;
 
@@ -20,10 +20,10 @@ export class Effects {
       spark: this.texture("spark_04.png"),
       flare: this.texture("flare_01.png"),
       smoke: this.texture("smoke_04.png"),
-      muzzle: this.texture("muzzle_02.png"),
       star: this.texture("star_06.png"),
       circle: this.texture("circle_05.png"),
       magic: this.texture("magic_05.png"),
+      ring: this.texture("light_01.png"),
     };
     this.pools = {
       sparks: this.makePool(6, () => this.sparkSystem()),
@@ -33,9 +33,65 @@ export class Effects {
       pickup: this.makePool(2, () => this.pickupSystem()),
       shield: this.makePool(2, () => this.shieldSystem()),
     };
-    this.tracers = this.makeTracers(14);
+    // Instanced batches: one draw call each, however many are showing.
+    const cylinder = (name) => {
+      const mesh = MeshBuilder.CreateCylinder(name, { height: 1, diameter: 1, tessellation: 12, cap: 0 }, scene);
+      mesh.rotation.x = Math.PI / 2;
+      mesh.bakeCurrentTransformIntoVertices();
+      return mesh;
+    };
+    const shadowQuad = quad(scene, "shadowSource");
+    shadowQuad.rotation.x = Math.PI / 2;
+    shadowQuad.bakeCurrentTransformIntoVertices();
+    this.glows = new InstanceBatch(scene, { name: "glow", mesh: quad(scene, "glowSource"), texture: this.textures.circle, alphaIndex: 20 });
+    this.rings = new InstanceBatch(scene, { name: "ring", mesh: quad(scene, "ringSource"), texture: this.textures.ring, alphaIndex: 21 }).fill(14, true);
+    this.tracers = new InstanceBatch(scene, { name: "tracer", mesh: cylinder("tracerSource"), alphaIndex: 22 }).softEdges().fill(24);
+    this.beams = new InstanceBatch(scene, { name: "beam", mesh: cylinder("beamSource"), alphaIndex: 23 }).softEdges().fill(6);
+    this.shadows = new InstanceBatch(scene, { name: "shadow", mesh: shadowQuad, texture: this.textures.circle, additive: false, alphaIndex: 5 });
+    this.shadows.material.emissiveColor.set(0.01, 0.005, 0.02);
+    for (const beam of [...this.tracers.items, ...this.beams.items]) beam.rotationQuaternion = new Quaternion();
     this.popups = this.makePopups(6);
     this.active = [];
+  }
+
+  /** Lays a unit cylinder instance between two points. */
+  stretch(beam, from, to, width, color, power = 1) {
+    const dir = to.subtract(from);
+    const length = dir.length();
+    beam.position.copyFrom(from).addInPlace(to).scaleInPlace(0.5);
+    beam.scaling.set(width, width, length);
+    Quaternion.FromLookDirectionLHToRef(dir.scaleInPlace(1 / Math.max(length, 1e-4)), Vector3.Up(), beam.rotationQuaternion);
+    tint(beam, color, power);
+    beam.setEnabled(true);
+  }
+
+  tracer(from, to, color, life = 0.09) {
+    const mesh = this.tracers.take();
+    this.stretch(mesh, from, to, 0.022, color);
+    this.track({ mesh, ttl: life, life, color, kind: "tracer" });
+  }
+
+  /** An expanding shockwave ring. `size` is its final diameter. */
+  ring(position, color, size, life) {
+    const mesh = this.rings.take();
+    mesh.position.copyFrom(position);
+    mesh.scaling.setAll(0.01);
+    mesh.setEnabled(true);
+    this.track({ mesh, ttl: life, life, color, size, kind: "ring" });
+  }
+
+  /** Registers a timed effect; a recycled mesh drops whatever it was doing before. */
+  track(item) {
+    const old = this.active.findIndex((other) => other.mesh === item.mesh);
+    if (old >= 0) this.active.splice(old, 1);
+    this.active.push(item);
+  }
+
+  /** Particles have their own clock; keep it in step with slow motion. */
+  setTimeScale(scale) {
+    if (scale === this.timeScale) return;
+    this.timeScale = scale;
+    for (const pool of Object.values(this.pools)) for (const ps of pool.items) ps.updateSpeed = 0.0167 * scale;
   }
 
   texture(file) {
@@ -205,50 +261,6 @@ export class Effects {
     this.burst("shield", position, 18);
   }
 
-  // --- Laser tracers -------------------------------------------------------------------
-  makeTracers(count) {
-    const makeMaterial = (name, color) => {
-      const material = new StandardMaterial(name, this.scene);
-      material.disableLighting = true;
-      material.emissiveColor = color;
-      material.fogEnabled = false;
-      return material;
-    };
-    this.tracerMaterials = {
-      normal: makeMaterial("tracerMat", new Color3(0.35, 0.95, 1)),
-      rapid: makeMaterial("tracerRapidMat", new Color3(1, 0.62, 0.2)),
-    };
-    const items = [];
-    for (let i = 0; i < count; i += 1) {
-      // Unit-length beam centred on the origin along +Z; positioned and stretched per shot.
-      const mesh = MeshBuilder.CreateCylinder(`tracer${i}`, { height: 1, diameter: 0.02, tessellation: 6 }, this.scene);
-      mesh.rotation.x = Math.PI / 2;
-      mesh.bakeCurrentTransformIntoVertices();
-      mesh.rotationQuaternion = new Quaternion();
-      mesh.isPickable = false;
-      mesh.renderingGroupId = 1;
-      mesh.setEnabled(false);
-      items.push({ mesh, ttl: 0 });
-    }
-    return { items, next: 0 };
-  }
-
-  tracer(from, to, rapid = false) {
-    const dir = to.subtract(from);
-    const length = dir.length();
-    if (length < 0.01) return;
-    const item = this.take(this.tracers);
-    const { mesh } = item;
-    mesh.position.copyFrom(from.add(dir.scale(0.5)));
-    mesh.scaling.set(1, 1, length);
-    Quaternion.FromLookDirectionLHToRef(dir.normalize(), Vector3.Up(), mesh.rotationQuaternion);
-    mesh.material = rapid ? this.tracerMaterials.rapid : this.tracerMaterials.normal;
-    mesh.visibility = 1;
-    mesh.setEnabled(true);
-    item.ttl = 0.07;
-    if (!this.active.includes(item)) this.active.push(item);
-  }
-
   // --- Floating score popups -------------------------------------------------------------
   makePopups(count) {
     const popups = [];
@@ -267,7 +279,7 @@ export class Effects {
       text.outlineWidth = 8;
       ui.addControl(text);
       plane.setEnabled(false);
-      popups.push({ mesh: plane, text, ttl: 0, rise: 0 });
+      popups.push({ mesh: plane, text, ttl: 0 });
     }
     return { items: popups, next: 0 };
   }
@@ -281,19 +293,21 @@ export class Effects {
     item.mesh.visibility = 1;
     item.mesh.setEnabled(true);
     item.ttl = 0.9;
-    item.rise = 0.9;
-    if (!this.active.includes(item)) this.active.push(item);
+    item.kind = "popup";
+    this.track(item);
   }
 
   update(dt) {
     for (let i = this.active.length - 1; i >= 0; i -= 1) {
       const item = this.active[i];
       item.ttl -= dt;
-      if (item.rise) {
-        item.mesh.position.y += item.rise * dt;
-        item.mesh.visibility = Math.min(1, item.ttl * 3);
+      const left = Math.max(0, item.ttl / (item.life || 1));
+      if (item.kind === "popup") {
+        item.mesh.position.y += 0.9 * dt;
+        item.mesh.visibility = Math.max(0, Math.min(1, item.ttl * 3));
       } else {
-        item.mesh.visibility = Math.max(0, item.ttl / 0.07);
+        tint(item.mesh, item.color, left);
+        if (item.kind === "ring") item.mesh.scaling.setAll(item.size * (1 - left * left));
       }
       if (item.ttl <= 0) {
         item.mesh.setEnabled(false);

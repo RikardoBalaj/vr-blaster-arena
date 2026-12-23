@@ -8,8 +8,6 @@ const BASE = `${import.meta.env.BASE_URL}assets/models/`;
 /** Every model the game uses, keyed by a short name. Paths are relative to /assets/models. */
 export const MODEL_FILES = {
   // Kenney Blaster Kit
-  "blaster-a": "kenney-blaster/blaster-a.glb",
-  "blaster-j": "kenney-blaster/blaster-j.glb",
   "crate-medium": "kenney-blaster/crate-medium.glb",
   "crate-wide": "kenney-blaster/crate-wide.glb",
   // Kenney Space Kit
@@ -36,29 +34,35 @@ export const MODEL_FILES = {
   "speeder": "kenney-space/craft_speederA.glb",
   "gate": "kenney-space/gate_complex.glb",
   "supports": "kenney-space/supports_high.glb",
-  "meteor": "kenney-space/meteor_detailed.glb",
-  "terrain": "kenney-space/terrain.glb",
   // Kenney Space Station Kit
   "floor": "kenney-station/floor.glb",
   "floor-detail": "kenney-station/floor-detail.glb",
   "container": "kenney-station/container.glb",
   "container-tall": "kenney-station/container-tall.glb",
   "container-wide": "kenney-station/container-wide.glb",
-  "display-wall": "kenney-station/display-wall-wide.glb",
   "console": "kenney-station/computer-wide.glb",
   "table-planet": "kenney-station/table-display-planet.glb",
   "pipe-ring": "kenney-station/pipe-ring-colored.glb",
   // Quaternius Ultimate Space Kit
-  "enemy-small": "quaternius/enemy-small.glb",
-  "enemy-flying": "quaternius/enemy-flying.glb",
-  "enemy-large": "quaternius/enemy-large.glb",
   "pickup-health": "quaternius/pickup-health.glb",
   "pickup-thunder": "quaternius/pickup-thunder.glb",
   "pickup-sphere": "quaternius/pickup-sphere.glb",
   "planet-a": "quaternius/planet-a.glb",
   "planet-b": "quaternius/planet-b.glb",
   "planet-c": "quaternius/planet-c.glb",
+  // Quaternius robots and sci-fi guns
+  "robot-flying": "quaternius-robots/flying.glb",
+  "robot-flying-gun": "quaternius-robots/flying-gun.glb",
+  "robot-legs": "quaternius-robots/legs.glb",
+  "robot-legs-gun": "quaternius-robots/legs-gun.glb",
+  "robot-large": "quaternius-robots/large.glb",
+  "robot-large-gun": "quaternius-robots/large-gun.glb",
+  "pistol-a": "quaternius-guns/pistol-a.glb",
+  "pistol-c": "quaternius-guns/pistol-c.glb",
 };
+
+/** Loads one GLB from any URL into a container. */
+export const loadUrl = (url, scene) => LoadAssetContainerAsync(url, scene, { pluginExtension: ".glb" });
 
 /**
  * Loads every model once into an AssetContainer. Static props are later instanced from these,
@@ -71,7 +75,7 @@ export async function loadModels(scene, onProgress) {
 
   await Promise.all(
     entries.map(async ([key, file]) => {
-      containers[key] = await LoadAssetContainerAsync(BASE + file, scene);
+      containers[key] = await loadUrl(BASE + file, scene);
       done += 1;
       onProgress?.(done / entries.length);
     })
@@ -122,7 +126,7 @@ export class ModelLibrary {
     const animations = {};
     for (const group of entries.animationGroups) {
       group.stop();
-      animations[group.name.split("|").pop()] = group;
+      animations[group.name.split(/[|:]/).pop()] = group;
     }
     for (const mesh of holder.getChildMeshes(false)) {
       mesh.isPickable = false;

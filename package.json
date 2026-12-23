@@ -8,6 +8,7 @@
     "dev:quest": "vite --mode quest --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test",
     "quest:url": "powershell -ExecutionPolicy Bypass -File ./scripts/quest-url.ps1",
     "assets": "node scripts/build-assets.mjs"
   },
