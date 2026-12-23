@@ -69,6 +69,12 @@ export class Blaster {
     this.triggerHeld = held;
   }
 
+  /** Drops the trigger and any queued shot, so a click made before a menu can't fire after it. */
+  release() {
+    this.triggerHeld = false;
+    this.pendingShot = false;
+  }
+
   update(dt) {
     const rapid = this.ctx.player.rapidFire > 0;
     const { mods } = this.ctx.game;

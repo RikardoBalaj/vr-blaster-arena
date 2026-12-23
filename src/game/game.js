@@ -169,7 +169,7 @@ export class Game {
     this.upgradeDue = false;
     if (!ctx.cards.offer(this.owned)) return;
     this.state = "upgrade";
-    ctx.ui.announce("UPGRADE", "SHOOT A CARD", "#a98bff", 2.2);
+    ctx.ui.announce("UPGRADE", "SHOOT A CARD", "#a98bff", 2.2, 1.75);
     ctx.audio.play("cards", { volume: 0.8 });
   }
 

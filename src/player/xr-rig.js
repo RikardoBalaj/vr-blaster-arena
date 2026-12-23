@@ -46,6 +46,8 @@ export class XRRig {
     const xr = await scene.createDefaultXRExperienceAsync({
       disableDefaultUI: true, // we show our own Enter VR button
       disableTeleportation: true,
+      disableHandTracking: true, // needs controllers; also skips downloading hand models
+      disableNearInteraction: true,
       inputOptions: {
         doNotLoadControllerMeshes: true, // the blasters ARE the hands
       },
@@ -168,6 +170,8 @@ export class XRRig {
     if (!entry) return;
     entry.blaster.setVisible(false);
     entry.blaster.root.dispose();
+    // Controllers come and go when they sleep; the wrist display has to outlive the one it was on.
+    if (entry.hand === "left") this.ctx.ui.detachWristHud();
     this.blasters = this.blasters.filter((b) => b !== entry.blaster);
     this.controllers.delete(controller.uniqueId);
   }
@@ -232,7 +236,7 @@ export class XRRig {
   enterMenuMode() {
     this.mode = "menu";
     for (const blaster of this.blasters) {
-      blaster.setTrigger(false);
+      blaster.release();
       blaster.setVisible(false);
     }
     if (this.movement) this.movement.movementEnabled = false;

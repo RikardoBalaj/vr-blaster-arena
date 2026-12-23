@@ -44,6 +44,7 @@ export class UI {
     const mesh = MeshBuilder.CreatePlane("menuPanel", { width: 1.8, height: 1.15 }, this.scene);
     mesh.renderingGroupId = 2;
     this.menuMesh = mesh;
+    this.menuMesh.setEnabled(false); // showMenu places it when it goes from hidden to shown
     const adt = AdvancedDynamicTexture.CreateForMesh(mesh, 1440, 920, true);
     this.menuAdt = adt;
 
@@ -123,14 +124,14 @@ export class UI {
     this.page = null;
   }
 
-  /** Puts the panel 2.2 m in front of where the player is looking, at chest/eye height. */
+  /** Puts the panel in front of where the player is looking: 2.2 m away in VR, closer on a flat screen. */
   placeMenu() {
     const { head, forward } = this.ctx.player;
     const flat = new Vector3(forward.x, 0, forward.z);
     if (flat.lengthSquared() < 0.01) flat.set(0, 0, 1);
     flat.normalize();
-    const pos = head.add(flat.scale(2.2));
-    pos.y = Math.max(1.1, head.y - 0.12);
+    const pos = head.add(flat.scale(this.ctx.rig.kind === "xr" ? 2.2 : 1.55));
+    pos.y = Math.max(1.1, head.y - (this.ctx.rig.kind === "xr" ? 0.12 : 0.05));
     this.menuMesh.position.copyFrom(pos);
     this.menuMesh.rotation.set(0, Math.atan2(flat.x, flat.z), 0);
   }
@@ -345,7 +346,7 @@ export class UI {
     mesh.setEnabled(false);
   }
 
-  announce(title, sub = "", color = CYAN, seconds = 2.6) {
+  announce(title, sub = "", color = CYAN, seconds = 2.6, lift = 0.9) {
     this.announceTitle.text = title;
     this.announceTitle.color = color;
     this.announceSub.text = sub;
@@ -354,7 +355,7 @@ export class UI {
     const { head, forward } = this.ctx.player;
     const flat = new Vector3(forward.x, 0, forward.z).normalize();
     this.announcer.position.copyFrom(head.add(flat.scale(5)));
-    this.announcer.position.y = head.y + 0.9;
+    this.announcer.position.y = head.y + lift;
     this.announcer.setEnabled(true);
   }
 
@@ -490,6 +491,10 @@ export class UI {
     });
     this.hitTime = 0;
 
+    for (const label of [hpLabel, this.dStatus, this.dBuild, this.dScore, this.dWave, this.dCombo, focusLabel, heatLabel]) {
+      label.outlineWidth = 5;
+      label.outlineColor = "#0a0c1e";
+    }
     this.desktopHudControls = [left, center, right];
     this.setDesktopHud(false);
   }
@@ -567,6 +572,11 @@ export class UI {
     mesh.setEnabled(true);
   }
 
+  detachWristHud() {
+    this.wristMesh.parent = null;
+    this.wristMesh.setEnabled(false);
+  }
+
   // --- Per-frame -----------------------------------------------------------------------------
   update(dt) {
     const { game, player, rig, enemies, waves, focus } = this.ctx;
@@ -599,6 +609,11 @@ export class UI {
       this.bossBar.position.copyFrom(boss.root.position);
       this.bossBar.position.y += boss.cfg.height + 0.35;
     }
+
+    // Every change redraws a texture and uploads it, so numbers refresh 15 times a second, not 90.
+    this.hudWait = (this.hudWait || 0) - dt;
+    if (this.hudWait > 0) return;
+    this.hudWait = 1 / 15;
 
     const heats = rig.blasters.map((b) => (b.overheated ? 1 : b.heatRatio));
     const status = [

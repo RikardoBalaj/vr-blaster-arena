@@ -1,38 +1,49 @@
 # VR Blaster Arena
 
-A WebXR wave-survival shooter for Meta Quest that also runs in any desktop browser. Aliens pour through the gates of a desert outpost; you dual-wield blasters, lean and duck under slow plasma orbs, and hold out against escalating waves led by a Titan every fifth round.
+A WebXR wave-survival shooter for Meta Quest that also runs in any desktop browser. Robots pour through the gates of a desert outpost. You dual-wield blasters, lean out of the way of plasma orbs, swat them back with your hands, slow time when it gets too much, and shoot an upgrade card after every wave. A Titan leads every fifth one.
 
 Built with Babylon.js 8 and plain JavaScript. No game engine editor, no paid assets.
 
 **Play it:** https://rikardobalaj.github.io/vr-blaster-arena/ (open the same link in the Meta Quest browser for VR)
 
-| Menu (in-world, laser-pointer clickable) | Combat | Titan fight |
-| --- | --- | --- |
-| ![Main menu](docs/menu.jpg) | ![Combat](docs/shoot.jpg) | ![Titan](docs/boss.jpg) |
+| ![VR view with both blasters](docs/vr.jpg) | ![Combat](docs/shoot.jpg) |
+| --- | --- |
+| In the headset (emulated Quest 3) | Combat |
+| ![Titan](docs/boss.jpg) | ![Upgrade cards](docs/upgrade.jpg) |
+| The Titan and its sweep beam | Upgrade cards: shoot the one you want |
 
 ## How to play
 
 | | VR (Quest) | Desktop |
 | --- | --- | --- |
 | Fire | Triggers, hold for auto | Left mouse button, hold for auto |
+| Focus (slow motion) | Hold either grip | Shift or right mouse button |
+| Parry an orb | Swat it with your hand | F |
+| Duck | Duck | C or Space |
 | Move | Left stick (or walk, room-scale) | WASD |
 | Turn | Right stick (snap 30°/45° or smooth) | Mouse |
 | Pause | B / Y | Esc |
 
+- **Focus** slows the fight but not you. Kills, close dodges and parries refill it.
 - **Heat:** each blaster overheats if you hold the trigger too long. Two guns let you alternate.
-- **Orbs:** enemy shots are slow and glowing. Dodge them with your body or shoot them down for points.
+- **Orbs** are slow and bright so you can read them. Dodge, shoot or parry; a parried orb homes in on the nearest robot.
+- **Upgrades:** twelve of them, most stack. Piercing shots, chain lightning, exploding kills and extra barrels combine into very different builds.
 - **Combo:** kills within 2.6 s of each other raise a multiplier up to x5. Taking damage resets it.
 - **Power-ups:** health, rapid fire and a one-hit shield. Touch them or shoot them.
-- **Titan:** every 5th wave. Its glowing core takes triple damage; it fires volleys and summons rushers.
+- Three difficulty levels, a rank for each run and a local top five.
 
 ## Enemies
 
-| Enemy | Behaviour |
-| --- | --- |
-| Rusher | Small and fast, weaves towards you and explodes on contact |
-| Shooter | Hovers at mid range, circles and lobs orbs |
-| Walker | Heavy, walks to the edge of the deck and fires from there |
-| Titan | Boss with a weak-point core, volleys and summons |
+| Enemy | From wave | Behaviour |
+| --- | --- | --- |
+| Rusher | 1 | Small flyer that weaves towards you and explodes on contact |
+| Gunship | 2 | Circles at mid range and lobs orbs |
+| Stalker | 3 | Runs to the deck edge, crouches, then leaps at where you are standing |
+| Sniper | 4 | Tracks you with a laser that locks before it fires. Move after the lock |
+| Walker | 6 | Armoured, marches in and fires three-orb bursts |
+| Titan | 5, 10, 15… | Three phases: orb fans, summoned rushers, and a sweeping beam you have to duck under. Its core takes triple damage |
+
+Gold elites start showing up at wave 6: tougher, larger, worth double, and they always drop a power-up.
 
 ## Comfort and accessibility
 
@@ -42,6 +53,7 @@ All of these are in Settings and saved between visits:
 - stick movement on or off (room-scale only)
 - a vignette that narrows your view while you move with the stick
 - seated mode, which raises your eye height
+- aim assist, on or off
 - separate music and effects volume
 
 The HUD lives on your left wrist instead of being stuck to your face, and menus are panels in the world that you point at.
@@ -49,27 +61,31 @@ The HUD lives on your left wrist instead of being stuck to your face, and menus 
 ## Technical notes
 
 - **One codebase, two rigs.** `DesktopRig` and `XRRig` expose the same interface (`blasters`, `enterPlayMode`, `touchPoints`, `rumble`…), so game code never checks which one is active. Entering or leaving VR mid-match pauses instead of resetting.
-- **Hits are raycasts against invisible hitbox spheres**, not against skinned meshes, which keeps picking cheap on the Quest. The Titan's core is tested separately because it sits inside the body hitbox.
-- **Everything that spawns is pooled:** enemies, orbs, particle bursts, tracers and score popups. Nothing is created during a fight.
-- **Models are loaded once** into asset containers. Static props are GPU instances and get frozen; characters get cloned materials so they can flash on hit.
+- **Two clocks.** Your head, hands, guns and menus run on real time; enemies, orbs and effects run on simulation time. Slow motion and hit-stop only bend the second one, because a view that lags behind your head makes people sick.
+- **Hits are maths, not mesh picking.** Targets are spheres tested analytically, and a shot builds one sorted hit list, which makes piercing and aim assist simple.
+- **About 12 draw calls for the empty arena and 41 with ten robots.** Static scenery is merged into vertex-coloured meshes at load. Glows, orbs, beams, rings, shadows and portals are GPU instances, one draw call per kind. (Mono view; VR draws each eye.)
+- **Everything that spawns is pooled,** and one of each is drawn behind the landing page so shaders don't compile mid-fight.
+- **Rules are pure functions** (`src/game/rules.js`, `upgrades.js`) covered by `npm test`, which has to pass before a deploy.
+- **Attacks run on timers, not animation events,** so attacks behave the same in slow motion and in fast-forwarded automated runs.
 - **Spatial audio** uses raw Web Audio with HRTF panners, so off-screen spawns are audible from the right direction. Music crossfades between menu, combat and boss tracks.
-- **Asset pipeline:** `npm run assets` takes the raw downloads in `assets-src/`, embeds and dedupes glTF textures, converts them to WebP at 512 px with glTF-Transform, and converts audio to MP3 (music is also kept as OGG).
+- **Asset pipeline:** `npm run assets` takes the raw downloads in `assets-src/`, bakes flat materials into vertex colours, shrinks textures to WebP with glTF-Transform, grades the sky, and converts audio to MP3 (music is also kept as OGG).
 - **Wave director** (`src/game/waves.js`) builds each wave's mix from the wave number. Enemies only come from the front for the first three waves, then from every gate.
 
 ```
 src/
-  main.js            boot, loading screen, rig switching, render loop
+  main.js            boot, loading screen, rig switching, main loop
   config.js          every tuning number in one place
-  core/assets.js     model loading, centring and instancing
-  world/arena.js     outpost, sky, lighting
+  core/              model loading, real/sim clock
+  world/             outpost, gates, scenery merging
   player/            player state, desktop rig, XR rig
   weapons/blaster.js heat, recoil, firing
-  combat/combat.js   player shots, enemy orbs, hit tests
+  combat/combat.js   shots, orbs, parries, damage
   enemies/enemies.js enemy behaviours and pools
-  game/              state machine, wave director, pickups
-  fx/effects.js      particles, tracers, score popups
-  ui/ui.js           world-space menus, wrist HUD, desktop HUD
+  game/              state machine, waves, upgrades, Focus, pickups, rules
+  fx/                particles, instanced sprites and beams
+  ui/                world-space menus, wrist HUD, desktop HUD
   audio/audio.js     spatial sound and music
+test/                rules and wave tests
 ```
 
 ## Running it
@@ -109,9 +125,10 @@ The `dist/` folder is a static site with relative paths, so it works at a domain
 
 ## Credits
 
-All third-party art, audio and fonts were downloaded from their authors; none were made for this project. Everything is CC0 except the Orbitron font (SIL Open Font License). The full list with links is in [CREDITS.md](CREDITS.md) and in the in-game Credits panel.
+All third-party art, audio and fonts were downloaded from their authors; none were made for this project. Everything is CC0 except the Orbitron font (SIL Open Font License) and most of the upgrade icons (CC BY 3.0). The full list with links is in [CREDITS.md](CREDITS.md) and in the in-game Credits panel.
 
 - 3D models, sound effects and particles: [Kenney](https://kenney.nl)
-- Enemy and pickup models: [Quaternius](https://quaternius.com)
-- Sky: [Poly Haven](https://polyhaven.com)
+- Robots, guns, pickups and planets: [Quaternius](https://quaternius.com)
+- Sky and ground: [Poly Haven](https://polyhaven.com)
+- Upgrade icons: Lorc, Willdabeast, sbed, Skoll and Zeromancer on [game-icons.net](https://game-icons.net)
 - Music: yd and ansimuz on [OpenGameArt](https://opengameart.org)

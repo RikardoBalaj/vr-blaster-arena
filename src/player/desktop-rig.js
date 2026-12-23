@@ -102,7 +102,7 @@ export class DesktopRig {
   /** Menus: free mouse cursor, no movement, gun lowered. */
   enterMenuMode() {
     this.mode = "menu";
-    this.blaster.setTrigger(false);
+    this.blaster.release();
     this.camera.detachControl();
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
     this.blaster.setVisible(false);

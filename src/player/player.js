@@ -87,7 +87,7 @@ export class Player {
     for (const arc of [hurt, threat]) {
       arc.pivot.rotation.z = -arc.bearing;
       arc.material.alpha = arc.power;
-      arc.mesh.setEnabled(arc.power > 0.03);
+      arc.mesh.setEnabled(arc.power > 0.03 && this.ctx.game.isPlaying());
     }
   }
 
